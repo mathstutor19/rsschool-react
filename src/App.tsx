@@ -16,7 +16,7 @@ class App extends Component<{}, State> {
   constructor(props: {}) {
     super(props);
     
-    // Feature 2 & 6: Dastlabki holatni Local Storage-dan o'qiymiz
+    // Feature 2: Local storage'dan avvalgi qidiruvni yuklash
     const savedTerm = localStorage.getItem('lastSearchTerm') || '';
     
     this.state = {
@@ -27,18 +27,17 @@ class App extends Component<{}, State> {
     };
   }
 
-  // Feature 4: Ilova ilk bor yuklanganda ma'lumotni olib kelish
+  // Feature 4: Initial Data Load
   async componentDidMount() {
-    // Local storage-da so'z bo'lsa o'sha bo'yicha, bo'lmasa hamma itemlarni yuklaydi
     await this.performSearch(this.state.lastSuccessfulTerm);
   }
 
-  // Feature 5 & 6: Qidiruv mantiqi va natijalarni saqlash
+  // Feature 5, 6 & 8: Qidiruv mantiqi, Saqlash va Xatolikni boshqarish
   performSearch = async (term: string) => {
-    // Feature 5: Ortiqcha bo'shliqlarni olib tashlash (Trim)
+    // Feature 5: Trim (ortiqcha bo'shliqlarni olib tashlash)
     const trimmedTerm = term.trim();
 
-    // Feature 5: Agar qidiruv so'zi o'zgarmagan bo'lsa, qayta so'rov yubormaslik
+    // Feature 5: Agar matn o'zgarmagan bo'lsa, so'rov yubormaslik
     if (
       trimmedTerm === this.state.lastSuccessfulTerm && 
       this.state.items.length > 0
@@ -46,29 +45,27 @@ class App extends Component<{}, State> {
       return;
     }
 
-    // Feature 7: Yuklanish indikatorini yoqish
+    // Feature 7 & 8: Yuklashni boshlash va xatolikni tozalash
     this.setState({ isLoading: true, error: null });
 
     try {
-      // API orqali ma'lumot olish
       const data = await fetchItems(trimmedTerm);
 
-      // Feature 6: Muvaffaqiyatli qidiruvdan so'ng termni Local Storage-ga saqlash
+      // Feature 6: Muvaffaqiyatli qidiruvni Local Storage-ga saqlash
       localStorage.setItem('lastSearchTerm', trimmedTerm);
 
-      // State-ni yangilash
       this.setState({
         items: data,
         isLoading: false,
-        lastSuccessfulTerm: trimmedTerm
+        lastSuccessfulTerm: trimmedTerm,
+        error: null
       });
-    } catch (err) {
-      // Feature 8 (kelgusida): Xatolikni boshqarish
-      console.error("Xatolik yuz berdi:", err);
+    } catch (err: any) {
+      // Feature 8: 4xx/5xx xatolarni foydalanuvchiga tushunarli ko'rsatish
       this.setState({
         items: [],
         isLoading: false,
-        error: "Ma'lumotlarni yuklashda xatolik yuz berdi."
+        error: err.message || "Something went wrong. Please try again."
       });
     }
   };
@@ -78,22 +75,31 @@ class App extends Component<{}, State> {
 
     return (
       <div className="app-container">
-        {/* Feature 1 & 5: Tepada qidiruv bo'limi */}
-        <SearchSection 
-          onSearch={this.performSearch} 
-          initialValue={lastSuccessfulTerm} 
-        />
+        {/* Feature 1: Search Section (Top) */}
+        <header>
+          <SearchSection 
+            onSearch={this.performSearch} 
+            initialValue={lastSuccessfulTerm} 
+          />
+        </header>
 
         <hr className="divider" />
 
-        {/* Feature 1 & 3 & 7: Pastda natijalar bo'limi yoki Loader */}
+        {/* Feature 1: Results Section (Bottom) */}
         <main className="main-content">
-          {error && <div className="error-message">{error}</div>}
-          
+          {/* Feature 8: Error Message UI */}
+          {error && (
+            <div className="error-banner">
+              <strong>Error:</strong> {error}
+            </div>
+          )}
+
+          {/* Feature 7: Loading Indicator */}
           {isLoading ? (
             <Loader />
           ) : (
-            <ResultsSection items={items} />
+            // Faqat xatolik bo'lmaganda natijalarni ko'rsatish
+            !error && <ResultsSection items={items} />
           )}
         </main>
       </div>
