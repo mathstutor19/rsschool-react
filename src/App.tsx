@@ -1,122 +1,76 @@
-import { useState } from 'react'
-import reactLogo from './assets/react.svg'
-import viteLogo from './assets/vite.svg'
-import heroImg from './assets/hero.png'
-import './App.css'
+import { Component } from 'react';
+import SearchSection from './components/SearchSection';
+import ResultsSection, { type SearchItem } from './components/ResultsSection';
+import { fetchItems } from './api';
+import './App.css';
 
-function App() {
-  const [count, setCount] = useState(0)
-
-  return (
-    <>
-      <section id="center">
-        <div className="hero">
-          <img src={heroImg} className="base" width="170" height="179" alt="" />
-          <img src={reactLogo} className="framework" alt="React logo" />
-          <img src={viteLogo} className="vite" alt="Vite logo" />
-        </div>
-        <div>
-          <h1>Get started</h1>
-          <p>
-            Edit <code>src/App.tsx</code> and save to test <code>HMR</code>
-          </p>
-        </div>
-        <button
-          type="button"
-          className="counter"
-          onClick={() => setCount((count) => count + 1)}
-        >
-          Count is {count}
-        </button>
-      </section>
-
-      <div className="ticks"></div>
-
-      <section id="next-steps">
-        <div id="docs">
-          <svg className="icon" role="presentation" aria-hidden="true">
-            <use href="/icons.svg#documentation-icon"></use>
-          </svg>
-          <h2>Documentation</h2>
-          <p>Your questions, answered</p>
-          <ul>
-            <li>
-              <a href="https://vite.dev/" target="_blank">
-                <img className="logo" src={viteLogo} alt="" />
-                Explore Vite
-              </a>
-            </li>
-            <li>
-              <a href="https://react.dev/" target="_blank">
-                <img className="button-icon" src={reactLogo} alt="" />
-                Learn more
-              </a>
-            </li>
-          </ul>
-        </div>
-        <div id="social">
-          <svg className="icon" role="presentation" aria-hidden="true">
-            <use href="/icons.svg#social-icon"></use>
-          </svg>
-          <h2>Connect with us</h2>
-          <p>Join the Vite community</p>
-          <ul>
-            <li>
-              <a href="https://github.com/vitejs/vite" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#github-icon"></use>
-                </svg>
-                GitHub
-              </a>
-            </li>
-            <li>
-              <a href="https://chat.vite.dev/" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#discord-icon"></use>
-                </svg>
-                Discord
-              </a>
-            </li>
-            <li>
-              <a href="https://x.com/vite_js" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#x-icon"></use>
-                </svg>
-                X.com
-              </a>
-            </li>
-            <li>
-              <a href="https://bsky.app/profile/vite.dev" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#bluesky-icon"></use>
-                </svg>
-                Bluesky
-              </a>
-            </li>
-          </ul>
-        </div>
-      </section>
-
-      <div className="ticks"></div>
-      <section id="spacer"></section>
-    </>
-  )
+interface State {
+  items: SearchItem[];
+  isLoading: boolean;
+  lastSuccessfulTerm: string; // Acceptance Criteria: input o'zgarmasa so'rov yubormaslik uchun
 }
 
-export default App
+class App extends Component<{}, State> {
+  constructor(props: {}) {
+    super(props);
+    this.state = {
+      items: [],
+      isLoading: false,
+      lastSuccessfulTerm: localStorage.getItem('lastSearchTerm') || ''
+    };
+  }
+
+  async componentDidMount() {
+    // Initial load: Feature 4 mantiqi
+    this.performSearch(this.state.lastSuccessfulTerm);
+  }
+
+  // Feature 5: Qidiruvni bajarish funksiyasi
+  performSearch = async (term: string) => {
+    const trimmedTerm = term.trim();
+
+    // Acceptance Criteria: Agar matn o'zgarmagan bo'lsa, hech narsa sodir bo'lmaydi
+    if (trimmedTerm === this.state.lastSuccessfulTerm && this.state.items.length > 0) {
+      return;
+    }
+
+    this.setState({ isLoading: true });
+
+    try {
+      const data = await fetchItems(trimmedTerm);
+      
+      // Acceptance Criteria: Trim qilingan qiymat local storage'ga saqlanadi
+      // Bu mavjud termni overwrite (ustidan yozish) qiladi
+      localStorage.setItem('lastSearchTerm', trimmedTerm);
+
+      this.setState({ 
+        items: data, 
+        isLoading: false, 
+        lastSuccessfulTerm: trimmedTerm 
+      });
+    } catch (error) {
+      console.error("Fetch error:", error);
+      this.setState({ items: [], isLoading: false });
+    }
+  };
+
+  render() {
+    return (
+      <div className="app-container">
+        {/* performSearch funksiyasini prop sifatida uzatamiz */}
+        <SearchSection 
+          onSearch={this.performSearch} 
+          initialValue={this.state.lastSuccessfulTerm} 
+        />
+        <hr className="divider" />
+        {this.state.isLoading ? (
+          <div className="loader">Searching...</div>
+        ) : (
+          <ResultsSection items={this.state.items} />
+        )}
+      </div>
+    );
+  }
+}
+
+export default App;
